@@ -13,8 +13,8 @@
 
 namespace chess {
 
-// Основная модель партии: хранит доску, очередь хода, статус и наблюдателей.
-class ChessGame {
+// ConcreteSubject: хранит состояние партии и уведомляет наблюдателей.
+class ChessGame : public Subject {
 public:
     // Получает уже созданные зависимости от GameBuilder.
     ChessGame(
@@ -33,8 +33,8 @@ public:
     // Возвращает состояние партии: идет, победа или ничья.
     GameStatus status() const;
 
-    // Подписывает наблюдателя на события игры.
-    void addObserver(std::shared_ptr<GameObserver> observer);
+    // GetState(): возвращает последнее событие для ConcreteObserver.
+    const std::optional<GameEvent>& getState() const noexcept override;
     // Название шахматного варианта, созданного фабрикой.
     const std::string& variantName() const noexcept;
 
@@ -49,13 +49,13 @@ private:
     bool isSquareAttacked(const Board& board, Position position, Color byColor) const;
     // Проверяет, есть ли у стороны хотя бы один легальный ход.
     bool hasAnyLegalMove(Color color) const;
-    // Рассылает событие всем наблюдателям.
-    void notify(const GameEvent& event);
+    // SetState() + Notify(): сохраняет событие и уведомляет наблюдателей.
+    void publish(GameEvent event);
 
     std::unique_ptr<Board> board_;
     std::shared_ptr<const ChessFactory> factory_;
     std::unique_ptr<MoveInterpreter> interpreter_;
-    std::vector<std::shared_ptr<GameObserver>> observers_;
+    std::optional<GameEvent> subjectState_;
     Color activeColor_ = Color::White;
     GameStatus status_ = GameStatus::InProgress;
     std::string variantName_;
@@ -68,7 +68,7 @@ public:
 
     // Строитель: позволяет расширять настройку игры без огромного конструктора.
     virtual GameBuilder& withFactory(std::shared_ptr<const ChessFactory> factory) = 0;
-    virtual GameBuilder& addObserver(std::shared_ptr<GameObserver> observer) = 0;
+    virtual GameBuilder& addObserver(std::shared_ptr<Observer> observer) = 0;
 
     virtual std::shared_ptr<ChessGame> build() const = 0;
 };
@@ -79,13 +79,13 @@ public:
     ClassicGameBuilder();
 
     GameBuilder& withFactory(std::shared_ptr<const ChessFactory> factory) override;
-    GameBuilder& addObserver(std::shared_ptr<GameObserver> observer) override;
+    GameBuilder& addObserver(std::shared_ptr<Observer> observer) override;
 
     std::shared_ptr<ChessGame> build() const override;
 
 private:
     std::shared_ptr<const ChessFactory> factory_;
-    std::vector<std::shared_ptr<GameObserver>> observers_;
+    std::vector<std::shared_ptr<Observer>> observers_;
 };
 
 // Director: задает порядок сборки игры через интерфейс GameBuilder.
@@ -93,7 +93,7 @@ class GameDirector {
 public:
     std::shared_ptr<ChessGame> constructConsoleGame(
         GameBuilder& builder,
-        const std::vector<std::shared_ptr<GameObserver>>& observers
+        const std::vector<std::shared_ptr<Observer>>& observers
     ) const;
 };
 

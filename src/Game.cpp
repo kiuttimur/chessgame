@@ -52,7 +52,7 @@ MoveResult ChessGame::submitMove(Color player, const std::string& command) {
     const auto parsed = interpreter_->parse(command, *board_, activeColor_);
     if (!parsed) {
         GameEvent event{EventType::InvalidMove, activeColor_, "Could not parse move.", std::nullopt};
-        notify(event);
+        publish(event);
         return {false, "Could not parse move. Use e2e4, e7e8Q, O-O or O-O-O."};
     }
 
@@ -60,7 +60,7 @@ MoveResult ChessGame::submitMove(Color player, const std::string& command) {
     const auto validation = validateMove(*board_, move, activeColor_);
     if (!validation.success) {
         GameEvent event{EventType::InvalidMove, activeColor_, validation.message, move};
-        notify(event);
+        publish(event);
         return validation;
     }
 
@@ -73,7 +73,7 @@ MoveResult ChessGame::submitMove(Color player, const std::string& command) {
         message << " captures " << colorName(captured->color()) << " " << pieceTypeName(captured->type());
     }
 
-    notify(GameEvent{EventType::MoveMade, activeColor_, message.str(), move});
+    publish(GameEvent{EventType::MoveMade, activeColor_, message.str(), move});
 
     const Color nextPlayer = opposite(activeColor_);
     const bool nextIsInCheck = isKingInCheck(*board_, nextPlayer);
@@ -81,20 +81,20 @@ MoveResult ChessGame::submitMove(Color player, const std::string& command) {
 
     if (nextIsInCheck && !nextHasLegalMove) {
         status_ = activeColor_ == Color::White ? GameStatus::WhiteWon : GameStatus::BlackWon;
-        notify(GameEvent{EventType::GameOver, activeColor_, colorName(activeColor_) + " wins by checkmate.", move});
+        publish(GameEvent{EventType::GameOver, activeColor_, colorName(activeColor_) + " wins by checkmate.", move});
         return {true, message.str()};
     }
 
     if (!nextIsInCheck && !nextHasLegalMove) {
         status_ = GameStatus::Draw;
-        notify(GameEvent{EventType::GameOver, activeColor_, "Draw by stalemate.", move});
+        publish(GameEvent{EventType::GameOver, activeColor_, "Draw by stalemate.", move});
         return {true, message.str()};
     }
 
     activeColor_ = nextPlayer;
 
     if (nextIsInCheck) {
-        notify(GameEvent{EventType::Check, activeColor_, colorName(activeColor_) + " king is in check.", move});
+        publish(GameEvent{EventType::Check, activeColor_, colorName(activeColor_) + " king is in check.", move});
     }
 
     return {true, message.str()};
@@ -115,11 +115,8 @@ GameStatus ChessGame::status() const {
     return status_;
 }
 
-// Добавляет наблюдателя, который будет получать события партии.
-void ChessGame::addObserver(std::shared_ptr<GameObserver> observer) {
-    if (observer) {
-        observers_.push_back(std::move(observer));
-    }
+const std::optional<GameEvent>& ChessGame::getState() const noexcept {
+    return subjectState_;
 }
 
 // Возвращает название варианта шахмат, созданного фабрикой.
@@ -287,11 +284,10 @@ bool ChessGame::hasAnyLegalMove(Color color) const {
     return false;
 }
 
-// Реализация Observer: все подписчики получают одно и то же событие.
-void ChessGame::notify(const GameEvent& event) {
-    for (const auto& observer : observers_) {
-        observer->onEvent(event);
-    }
+// SetState() + Notify(): сохраняет новое состояние Subject и дергает всех Observer.
+void ChessGame::publish(GameEvent event) {
+    subjectState_ = std::move(event);
+    notify();
 }
 
 // По умолчанию конкретный Builder собирает классические шахматы.
@@ -307,7 +303,7 @@ GameBuilder& ClassicGameBuilder::withFactory(std::shared_ptr<const ChessFactory>
 }
 
 // Добавляет наблюдателя, который будет подключен к созданной игре.
-GameBuilder& ClassicGameBuilder::addObserver(std::shared_ptr<GameObserver> observer) {
+GameBuilder& ClassicGameBuilder::addObserver(std::shared_ptr<Observer> observer) {
     if (observer) {
         observers_.push_back(std::move(observer));
     }
@@ -329,7 +325,7 @@ std::shared_ptr<ChessGame> ClassicGameBuilder::build() const {
     );
 
     for (const auto& observer : observers_) {
-        game->addObserver(observer);
+        game->attach(observer);
     }
 
     return game;
@@ -338,7 +334,7 @@ std::shared_ptr<ChessGame> ClassicGameBuilder::build() const {
 // Director знает порядок сборки, но работает только через интерфейс Builder.
 std::shared_ptr<ChessGame> GameDirector::constructConsoleGame(
     GameBuilder& builder,
-    const std::vector<std::shared_ptr<GameObserver>>& observers
+    const std::vector<std::shared_ptr<Observer>>& observers
 ) const {
     builder.withFactory(std::make_shared<ClassicChessFactory>());
 

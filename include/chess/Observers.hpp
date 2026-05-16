@@ -9,22 +9,26 @@
 namespace chess {
 
 // Наблюдатель, который сохраняет историю успешных ходов и завершения игры.
-class MoveHistoryObserver : public GameObserver {
+class MoveHistoryObserver : public Observer {
 public:
-    // Реагирует на события ChessGame и добавляет нужные сообщения в историю.
-    void onEvent(const GameEvent& event) override;
+    // Update(): берет последнее состояние Subject и добавляет нужные сообщения в историю.
+    void update() override;
     // Возвращает накопленную историю ходов.
     const std::vector<std::string>& history() const noexcept;
 
 private:
+    std::optional<GameEvent> observerState_;
     std::vector<std::string> history_;
 };
 
 // Наблюдатель, который печатает важные события прямо в консоль.
-class ConsoleEventObserver : public GameObserver {
+class ConsoleEventObserver : public Observer {
 public:
-    // Выводит ход, шах или завершение партии.
-    void onEvent(const GameEvent& event) override;
+    // Update(): берет последнее состояние Subject и выводит ход, шах или завершение партии.
+    void update() override;
+
+private:
+    std::optional<GameEvent> observerState_;
 };
 
 } // конец namespace chess

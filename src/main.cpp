@@ -49,7 +49,7 @@ int main() {
     // Наблюдатели подключаются через Builder и получают события от ChessGame.
     auto history = std::make_shared<MoveHistoryObserver>();
     auto console = std::make_shared<ConsoleEventObserver>();
-    std::vector<std::shared_ptr<GameObserver>> observers{history, console};
+    std::vector<std::shared_ptr<Observer>> observers{history, console};
 
     // Director задает порядок сборки, а ConcreteBuilder создает конкретную игру.
     ClassicGameBuilder builder;

@@ -76,7 +76,7 @@ include/chess/
   Factory.hpp       фабрики шахматных вариантов
   Game.hpp          игра, builder и director
   Interpreter.hpp   разбор пользовательских команд
-  Observer.hpp      события игры
+  Observer.hpp      Subject, Observer и события игры
   Observers.hpp     готовые наблюдатели
   Types.hpp         общие типы: Color, Position, Move
 
@@ -119,7 +119,7 @@ src/
 Пример из `src/main.cpp`:
 
 ```cpp
-std::vector<std::shared_ptr<GameObserver>> observers{history, console};
+std::vector<std::shared_ptr<Observer>> observers{history, console};
 
 ClassicGameBuilder builder;
 GameDirector director;
@@ -148,7 +148,27 @@ rule->add(std::make_shared<LineMoveRule>(LineKind::Diagonal));
 ```
 
 Король тоже использует композицию: обычный шаг короля + рокировка.
+White Queen
+└── CompositeMoveRule
+    ├── LineMoveRule(Straight)
+    └── LineMoveRule(Diagonal)
 
+White King
+└── CompositeMoveRule
+    ├── KingStepMoveRule
+    └── CastlingMoveRule
+
+White Rook
+└── LineMoveRule(Straight)
+
+White Bishop
+└── LineMoveRule(Diagonal)
+
+White Knight
+└── KnightMoveRule
+
+White Pawn
+└── PawnMoveRule
 ### Interpreter
 
 Файл: `include/chess/Interpreter.hpp`
@@ -176,17 +196,25 @@ rule->add(std::make_shared<LineMoveRule>(LineKind::Diagonal));
 
 Файлы: `include/chess/Observer.hpp`, `include/chess/Observers.hpp`
 
-`ChessGame` рассылает события наблюдателям:
+Структура соответствует классическому Observer:
+
+- `Subject` - хранит список наблюдателей и методы `attach`, `detach`, `notify`;
+- `Observer` - общий интерфейс с методом `update`;
+- `ChessGame` - ConcreteSubject, хранит последнее событие как `subjectState`;
+- `MoveHistoryObserver` и `ConsoleEventObserver` - ConcreteObserver;
+- `GameEvent` - состояние, которое наблюдатели получают через `subject->getState()`.
+
+`ChessGame` меняет состояние и вызывает `notify()` при событиях:
 
 - ход сделан;
 - шах;
 - партия завершена;
 - ошибка хода.
 
-Сейчас есть два наблюдателя:
+Сейчас есть два конкретных наблюдателя:
 
-- `MoveHistoryObserver` сохраняет историю ходов;
-- `ConsoleEventObserver` печатает важные события в консоль.
+- `MoveHistoryObserver` в `update()` читает `subject->getState()` и сохраняет историю ходов;
+- `ConsoleEventObserver` в `update()` читает `subject->getState()` и печатает важные события в консоль.
 
 ## Что уже реализовано
 

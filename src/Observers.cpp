@@ -5,10 +5,15 @@
 
 namespace chess {
 
-// Сохраняет только события, которые должны быть видны в истории партии.
-void MoveHistoryObserver::onEvent(const GameEvent& event) {
-    if (event.type == EventType::MoveMade || event.type == EventType::GameOver) {
-        history_.push_back(event.message);
+// Update(): берет subjectState у Subject и сохраняет только события истории.
+void MoveHistoryObserver::update() {
+    if (!subject() || !subject()->getState()) {
+        return;
+    }
+
+    observerState_ = subject()->getState();
+    if (observerState_->type == EventType::MoveMade || observerState_->type == EventType::GameOver) {
+        history_.push_back(observerState_->message);
     }
 }
 
@@ -17,10 +22,19 @@ const std::vector<std::string>& MoveHistoryObserver::history() const noexcept {
     return history_;
 }
 
-// Печатает только важные игровые события, ошибки показывает main.cpp.
-void ConsoleEventObserver::onEvent(const GameEvent& event) {
-    if (event.type == EventType::MoveMade || event.type == EventType::Check || event.type == EventType::GameOver) {
-        std::cout << event.message << '\n';
+// Update(): берет subjectState у Subject и печатает важные события.
+void ConsoleEventObserver::update() {
+    if (!subject() || !subject()->getState()) {
+        return;
+    }
+
+    observerState_ = subject()->getState();
+    if (
+        observerState_->type == EventType::MoveMade
+        || observerState_->type == EventType::Check
+        || observerState_->type == EventType::GameOver
+    ) {
+        std::cout << observerState_->message << '\n';
     }
 }
 
